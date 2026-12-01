@@ -1,6 +1,6 @@
 # Patsch9 Pickup- and Orderdate Manager
 
-Abhol- und Bestelltermine für WooCommerce: individuelle Terminwahl je Produkt oder im Checkout, Abholmanager, Kundenbenachrichtigungen und Zahlung vor Ort. Release-Serie **2026.11.1**.
+Abhol- und Bestelltermine für WooCommerce: individuelle Terminwahl je Produkt oder im Checkout, Abholmanager, Kundenbenachrichtigungen und Zahlung vor Ort. Vorbereitetes Stabilitätsupdate **2026.12.1**. [Finding-Zuordnung und Prüfnachweise](REVIEW-IMPLEMENTATION-2026-12-01.md).
 
 **Hinweis zur Umbenennung:** Der sichtbare Plugin-Name wurde geändert. Der Installationsordner und Slug `patsch9-orderdate` bleiben für bestehende Installationen und Updates erhalten. Konfigurationen, Metadaten, Zahlungsarten, Checkout-Blöcke und Übersetzungsschlüssel werden nicht umbenannt.
 
@@ -67,7 +67,7 @@ Keine Kapazitätsbuchung, standortspezifischen Terminregeln, Zuschläge, Erinner
 - `php tests/test-rules.php`: reine Terminregeln ohne WordPress.
 - `wp eval-file wp-content/plugins/patsch9-orderdate/tests/integration.php`: isolierte Testinstallation mit WooCommerce; erstellt und entfernt eigene Testdaten.
 - `node --test tests/*.test.cjs`: Kalender-/Block-Verhalten.
-- `python3 tools/build-release.py 2026.11.1`: ZIP mit festem Ordner `patsch9-orderdate` und SHA-256-Prüfsumme.
+- `python3 tools/build-release.py 2026.12.1`: ZIP mit festem Ordner `patsch9-orderdate` und SHA-256-Prüfsumme.
 - Pull Requests prüfen PHP 8.2/8.3/8.4, JavaScript, Integration und das gebaute Paket mit WordPress Plugin Check. Kein identischer zweiter Lauf nach dem Merge auf main.
 - Die Action baut und prüft das installierbare Paket. Vorschau-ZIPs werden nur bei manuellem Workflowstart mit `upload-preview` hochgeladen. Produktseite sowie beide Checkout-Varianten werden im echten Browser mit Storefront geprüft.
 - Tag-Releases prüfen Herkunft aus main, synchronisieren Paketversionen und veröffentlichen ZIP + Prüfsumme. Kein WordPress.org-Deployment eingerichtet.
@@ -106,3 +106,7 @@ Bei **Abholung umplanen** eine Position und einen der verfügbaren Termine wähl
 Die neuen Status gelten für die gesamte Bestellung. Bei mehreren Terminen ist „Abgeholt“ erst nach der vollständigen Übergabe zu setzen. Es gibt keine separate Teilabholungsverwaltung. Umplanung nutzt die aktuellen Produktregeln; gelöschte oder deaktivierte Produkte müssen zuerst wieder mit gültigen Regeln versehen werden. Veraltete Zeitfenster werden nach Regeländerungen nicht akzeptiert.
 
 WooCommerce übernimmt die Ortsauswahl im Checkout. Das Plugin verwendet den dort gespeicherten Namen und die Adresse; spätere Änderungen der Abholorte schreiben alte Bestellungen nicht um. Die klassische Abholversandart besitzt keine native Filialadressliste, hier wird die konfigurierte Versandbezeichnung angezeigt. Es gibt keine zweite Ortsauswahl und keine unterschiedlichen Terminregeln je Filiale.
+
+## Stabilitätsupdate 2026.12.1
+
+„Abgeholt“ setzt auch bei REST-/CRUD-Änderungen den gespeicherten Zustand „Bereit zur Abholung“ voraus. Produktseiten aktualisieren den Bestellbereich zum Bestellbeginn und Bestellschluss ohne vollständigen Seitenreload; die serverseitige Prüfung bleibt verbindlich. Beide Checkouts verwenden native beschriftete Datumsauswahlen. Bei Deaktivierung werden eigene Bestellstatus ohne neue Status-Ereignisse in administrierbare WooCommerce-Kernstatus überführt; Zahlungs-/Abschlussdaten und Termine bleiben erhalten. Die optionale Deinstallationsbereinigung löscht keine Bestellhistorie.
