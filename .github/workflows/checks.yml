@@ -10,6 +10,14 @@ on:
         type: boolean
         default: false
   workflow_call:
+    inputs:
+      release_version:
+        type: string
+        required: false
+        default: '2026.12.1'
+
+env:
+  P9_BUILD_VERSION: ${{ inputs.release_version || '2026.12.1' }}
 
 permissions:
   contents: read
@@ -25,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4']
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +46,7 @@ jobs:
       - name: PHP syntax and rule regressions
         run: |
           find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/test-block-insertion.php
           php tests/test-rules.php
           php tests/test-order-deadline.php
       - name: JavaScript syntax and checkout regressions
@@ -48,8 +57,8 @@ jobs:
       - name: Build package and verify consistent metadata
         if: matrix.php == '8.2'
         run: |
-          python3 tools/build-release.py 2026.11.1-beta3
-          python3 tests/test-package.py dist/patsch9-orderdate-2026.11.1-beta3.zip
+          python3 tools/build-release.py "$P9_BUILD_VERSION"
+          python3 tests/test-package.py "dist/patsch9-orderdate-$P9_BUILD_VERSION.zip"
           python3 -m unittest discover -s tests -p 'test_plugin_report.py'
       - name: Store installable preview package
         if: matrix.php == '8.2' && github.event_name == 'workflow_dispatch' && inputs.upload-preview
@@ -79,37 +88,38 @@ jobs:
       - run: npm -g --no-fund --prefer-offline install @wordpress/env@11.16.0
       - name: Disposable WooCommerce environment
         run: |
+          python3 tools/build-release.py "$P9_BUILD_VERSION"
           python3 - <<'PY'
           import json, os
           with open('.wp-env.json', 'w') as file:
-              json.dump({'core': None, 'testsEnvironment': False, 'mappings': {'wp-content/plugins/patsch9-orderdate': os.getcwd()}}, file)
+              json.dump({'core': 'https://wordpress.org/wordpress-7.1.5.zip', 'phpVersion': '8.4', 'testsEnvironment': False, 'mappings': {'wp-content/plugins/patsch9-orderdate': os.path.join(os.getcwd(), 'dist/package/patsch9-orderdate'), 'p9od-tests': os.path.join(os.getcwd(), 'tests')}}, file)
           PY
           wp-env start
-          wp-env run cli wp plugin install woocommerce --activate
+          wp-env run cli wp plugin install woocommerce --version=11.3.1 --activate
           wp-env run cli wp plugin activate patsch9-orderdate
       - name: Strict Plugin Check of installable package
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/build-release.py 2026.11.1-beta3
+          python3 tools/build-release.py "$P9_BUILD_VERSION"
           wp-env run cli wp plugin install plugin-check --activate
-          wp-env run cli wp plugin check wp-content/plugins/patsch9-orderdate/dist/package/patsch9-orderdate --format=json --require=./wp-content/plugins/plugin-check/cli.php | tee /tmp/p9od-plugin-check.log
+          wp-env run cli wp plugin check patsch9-orderdate --format=json --require=./wp-content/plugins/plugin-check/cli.php | tee /tmp/p9od-plugin-check.log
           python3 tools/check-plugin-report.py /tmp/p9od-plugin-check.log
           echo 'Strict Plugin Check of the installable package passed. Report is in the job log.' >> "$GITHUB_STEP_SUMMARY"
       - name: Test classic order storage
         run: |
           wp-env run cli wp option update woocommerce_custom_orders_table_enabled no
-          wp-env run cli wp eval-file wp-content/plugins/patsch9-orderdate/tests/integration.php
-          wp-env run cli wp eval-file wp-content/plugins/patsch9-orderdate/tests/integration-pickups.php
+          wp-env run cli wp eval-file p9od-tests/integration.php
+          wp-env run cli wp eval-file p9od-tests/integration-pickups.php
       - name: Test HPOS order storage
         run: |
           wp-env run cli wp option update woocommerce_custom_orders_table_enabled yes
-          wp-env run cli wp eval-file wp-content/plugins/patsch9-orderdate/tests/integration.php
-          wp-env run cli wp eval-file wp-content/plugins/patsch9-orderdate/tests/integration-pickups.php
+          wp-env run cli wp eval-file p9od-tests/integration.php
+          wp-env run cli wp eval-file p9od-tests/integration-pickups.php
       - name: Browser regression for product, classic checkout and Checkout Block
         run: |
           wp-env run cli wp theme install storefront --activate
-          wp-env run cli wp eval-file wp-content/plugins/patsch9-orderdate/tests/browser-fixtures.php | tee /tmp/p9od-fixtures.log
+          wp-env run cli wp eval-file p9od-tests/browser-fixtures.php | tee /tmp/p9od-fixtures.log
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
           node tests/browser-checkout.cjs /tmp/p9od-fixtures.log
       - name: Stop disposable environment

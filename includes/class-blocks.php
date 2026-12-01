@@ -25,7 +25,7 @@ final class Blocks {
 	}
 
 	public static function register(): void {
-		wp_register_script( 'p9od-block', plugins_url( 'assets/checkout-block.js', P9OD_FILE ), array( 'wc-blocks-checkout', 'wp-element', 'wp-data', 'wc-blocks-data-store', 'wp-i18n', 'jquery-ui-datepicker' ), P9OD_VERSION, true );
+		wp_register_script( 'p9od-block', plugins_url( 'assets/checkout-block.js', P9OD_FILE ), array( 'wc-blocks-checkout', 'wp-element', 'wp-data', 'wc-blocks-data-store', 'wp-i18n' ), P9OD_VERSION, true );
 		wp_register_script( 'p9od-block-editor', plugins_url( 'assets/block-editor.js', P9OD_FILE ), array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-i18n' ), P9OD_VERSION, true );
 		wp_set_script_translations( 'p9od-block', 'patsch9-orderdate' );
 		wp_set_script_translations( 'p9od-block-editor', 'patsch9-orderdate' );
@@ -39,10 +39,11 @@ final class Blocks {
 		if ( 'woocommerce/checkout-fields-block' !== ( $block['blockName'] ?? '' ) ) {
 			return $block;
 		}
-		foreach ( $block['innerBlocks'] as $child ) {
-			if ( self::NS . '/pickup-date' === $child['blockName'] ) {
-				return $block;
-			}
+		if ( ! isset( $block['innerBlocks'], $block['innerContent'] ) || ! is_array( $block['innerBlocks'] ) || ! is_array( $block['innerContent'] ) || self::contains_pickup( $block ) ) {
+			return $block;
+		}
+		if ( count( array_filter( $block['innerContent'], static fn( $fragment ) => null === $fragment ) ) !== count( $block['innerBlocks'] ) ) {
+			return $block;
 		}
 		$position = count( $block['innerBlocks'] );
 		foreach ( $block['innerBlocks'] as $index => $child ) {
@@ -62,6 +63,15 @@ final class Blocks {
 		array_splice( $block['innerBlocks'], $position, 0, array( array( 'blockName' => self::NS . '/pickup-date', 'attrs' => array(), 'innerBlocks' => array(), 'innerHTML' => '', 'innerContent' => array() ) ) );
 		array_splice( $block['innerContent'], $offset, 0, array( null ) );
 		return $block;
+	}
+
+	private static function contains_pickup( array $block ): bool {
+		foreach ( $block['innerBlocks'] ?? array() as $child ) {
+			if ( self::NS . '/pickup-date' === ( $child['blockName'] ?? '' ) || self::contains_pickup( $child ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static function store_api(): void {

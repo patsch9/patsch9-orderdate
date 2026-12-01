@@ -13,3 +13,8 @@
 /node_modules/
 /dist/
 *.zip
+
+/.compatibility/
+
+/REVIEW-IMPLEMENTATION-2026-12-01.md
+/.family/

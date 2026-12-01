@@ -137,6 +137,7 @@ final class Admin {
 		echo '<section class="p9od-settings-card"><h2>' . esc_html__( 'Globale Zeitfenster', 'patsch9-orderdate' ) . '</h2>';
 		self::window_editor( 'p9od_time_windows', $settings['time_windows'] );
 		echo '</section></div>';
+		echo '<p><label><input type="checkbox" name="p9od_delete_data_on_uninstall" value="yes" ' . checked( get_option( 'p9od_delete_data_on_uninstall', 'no' ), 'yes', false ) . '> ' . esc_html__( 'Bei Deinstallation Einstellungen und Produktregeln löschen. Historische Bestelltermine bleiben erhalten.', 'patsch9-orderdate' ) . '</label></p>';
 		submit_button();
 		echo '<p class="description p9od-settings-note">' . esc_html__( 'Abholorte unter WooCommerce → Einstellungen → Versand konfigurieren. Offene Abholungen stehen im Abholmanager.', 'patsch9-orderdate' ) . '</p></form></div>';
 	}
@@ -154,6 +155,7 @@ final class Admin {
 			$rule = Rules::normalize( array( 'blocked' => self::list_input( 'p9od_blocked' ) ), wp_timezone() );
 			$windows = Rules::parse_windows( self::input( 'p9od_time_windows' ) );
 			update_option( 'p9od_settings', array( 'horizon' => (int) $horizon, 'blocked' => $rule['blocked'], 'time_windows' => $windows ), false );
+			update_option( 'p9od_delete_data_on_uninstall', 'yes' === self::input( 'p9od_delete_data_on_uninstall' ) ? 'yes' : 'no', false );
 			$message = __( 'Einstellungen gespeichert.', 'patsch9-orderdate' );
 		} catch ( \InvalidArgumentException $error ) {
 			$message = $error->getMessage();

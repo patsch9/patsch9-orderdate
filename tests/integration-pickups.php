@@ -168,6 +168,14 @@ try {
 	$assert( $date === $order->get_item( $second_id )->get_meta( Plugin::DATE, true ), 'Other item schedules stay unchanged.' );
 	$assert( ! $order->get_meta( Plugin::DATE, true ) && ! $order->get_meta( PickupManager::PROPOSAL, true ), 'Stale common date and consumed proposal are cleared.' );
 	$assert( ! PickupManager::valid_token( $order, $token2 ), 'Consumed links cannot be replayed.' );
+	$skip_ready = wc_get_order( $order->get_id() );
+	$skip_ready->set_date_paid( time() );
+	$rejects( static fn() => PickupManager::assert_status( $skip_ready, PickupManager::COLLECTED ), 'Payment alone cannot skip the ready stage.' );
+	$skip_ready->set_status( PickupManager::COLLECTED );
+	$rejects( static fn() => PickupManager::guard_status_save( $skip_ready ), 'Direct CRUD saves enforce the same persisted transition matrix.' );
+	$skip_request = new WP_REST_Request( 'PUT', '/wc/v3/orders/' . $order->get_id() );
+	$skip_request->set_param( 'status', PickupManager::COLLECTED );
+	$assert( is_wp_error( PickupManager::guard_rest_status( $skip_ready, $skip_request ) ), 'REST cannot bypass the ready stage even for paid orders.' );
 	$order->set_status( PickupManager::READY );
 	$order->save();
 	$assert( ! $order->is_paid(), 'Ready status does not imply payment.' );
