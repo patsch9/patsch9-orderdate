@@ -240,14 +240,27 @@ try {
 	$assert( 200 === $response->get_status(), 'Real Store API accepts the offline payment method: ' . wp_json_encode( $data ) );
 	$assert( isset( $api_order ) && $api_order->has_status( 'on-hold' ) && ! $api_order->get_date_paid(), 'Store API order awaits payment at collection.' );
 	WC()->cart->empty_cart();
-	WP_CLI::success( $checks . ' pickup workflow assertions passed (' . get_bloginfo( 'version' ) . ' / WC ' . WC_VERSION . ').' );
 	$before_deactivate = wc_get_order( $order->get_id() );
 	$preserved_date = $before_deactivate->get_item( $item_id )->get_meta( Plugin::DATE, true );
-	\Patsch9\Orderdate\Lifecycle::deactivate();
+	$transition_count = 0;
+	$count_transition = static function () use ( &$transition_count ) { ++$transition_count; };
+	add_action( 'woocommerce_order_status_changed', $count_transition );
+	$mail_count = count( $messages );
+	$paid_at = $before_deactivate->get_date_paid( 'edit' );
+	$completed_at = $before_deactivate->get_date_completed( 'edit' );
+	try {
+		\Patsch9\Orderdate\Lifecycle::deactivate();
+	} finally {
+		remove_action( 'woocommerce_order_status_changed', $count_transition );
+	}
 	$after_deactivate = wc_get_order( $order->get_id() );
 	$assert( ! $after_deactivate->has_status( array( PickupManager::READY, PickupManager::COLLECTED ) ), 'Deactivation moves custom states to administrable core states.' );
 	$assert( $preserved_date === $after_deactivate->get_item( $item_id )->get_meta( Plugin::DATE, true ), 'Deactivation retains historical item schedules.' );
 	$assert( ! wp_next_scheduled( 'p9od_index_orders' ), 'Deactivation clears the background index event.' );
+	$assert( 0 === $transition_count && $mail_count === count( $messages ), 'Maintenance does not trigger fulfilment emails or invoice status transitions.' );
+	$assert( $paid_at == $after_deactivate->get_date_paid( 'edit' ) && $completed_at == $after_deactivate->get_date_completed( 'edit' ), 'Maintenance preserves payment and completion dates.' );
+	WP_CLI::success( $checks . ' pickup workflow assertions passed (' . get_bloginfo( 'version' ) . ' / WC ' . WC_VERSION . ').' );
+
 
 } finally {
 	foreach ( $orders as $order ) { $order->delete( true ); }

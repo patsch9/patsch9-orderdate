@@ -21,10 +21,16 @@ final class Lifecycle {
 				$order->update_meta_data( '_p9od_deactivated_status', $previous );
 				$paid = $order->get_date_paid() || (float) $order->get_total() <= 0;
 				$target = 'p9od-collected' === $previous && $paid ? 'completed' : ( $paid ? 'processing' : 'on-hold' );
+				$paid_at = $order->get_date_paid( 'edit' );
+				$completed_at = $order->get_date_completed( 'edit' );
 				$order->set_status( $target );
-				if ( $order->save() ) {
-					++$changed;
-				}
+				$order->set_date_paid( $paid_at );
+				$order->set_date_completed( $completed_at );
+				// This is storage maintenance, not a new fulfilment/payment event.
+				// Persist through the active WooCommerce store without WC_Order::save()'s
+				// status-transition emails, invoice triggers or new completion dates.
+				$order->get_data_store()->update( $order );
+				++$changed;
 			}
 		} while ( count( $orders ) === 100 && $changed );
 		if ( $orders && ! $changed ) {
