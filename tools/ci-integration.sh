@@ -33,6 +33,7 @@ for hpos in "${stores[@]}"; do
   # Use an independently extracted installable package for Plugin Check as well.
   wp_site plugin install plugin-check --activate --quiet
   wp_site plugin check patsch9-orderdate --format=strict-json --ignore-codes=plugin_updater_detected,readme_short_description_non_official_language,readme_description_non_official_language --require="$site_dir/wp-content/plugins/plugin-check/cli.php" > "$site_dir/plugin-check.json" 2>&1 || { cat "$site_dir/plugin-check.json"; exit 1; }
+  cat "$site_dir/plugin-check.json"
   python3 "$source_dir/tools/check-plugin-report.py" "$site_dir/plugin-check.json" 
   wp_site plugin deactivate patsch9-orderdate
   rm -rf "$site_dir"
