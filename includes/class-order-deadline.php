@@ -299,7 +299,7 @@ final class OrderDeadline {
 				$start_attr = ' data-p9od-open-at="' . esc_attr( (string) $start ) . '"';
 			}
 		}
-				$end = self::stored_timestamp( $product, self::META );
+		$end = self::stored_timestamp( $product, self::META );
 		if ( null !== $end && $end > time() ) {
 			$start_attr .= ' data-p9od-close-at="' . esc_attr( (string) $end ) . '"';
 		}

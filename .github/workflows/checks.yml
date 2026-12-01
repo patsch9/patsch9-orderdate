@@ -101,7 +101,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/build-release.py "$P9_BUILD_VERSION"
           wp-env run cli wp plugin install plugin-check --activate
           wp-env run cli wp plugin check patsch9-orderdate --format=json --require=./wp-content/plugins/plugin-check/cli.php | tee /tmp/p9od-plugin-check.log
           python3 tools/check-plugin-report.py /tmp/p9od-plugin-check.log

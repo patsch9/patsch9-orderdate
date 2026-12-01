@@ -241,6 +241,14 @@ try {
 	$assert( isset( $api_order ) && $api_order->has_status( 'on-hold' ) && ! $api_order->get_date_paid(), 'Store API order awaits payment at collection.' );
 	WC()->cart->empty_cart();
 	WP_CLI::success( $checks . ' pickup workflow assertions passed (' . get_bloginfo( 'version' ) . ' / WC ' . WC_VERSION . ').' );
+	$before_deactivate = wc_get_order( $order->get_id() );
+	$preserved_date = $before_deactivate->get_item( $item_id )->get_meta( Plugin::DATE, true );
+	\Patsch9\Orderdate\Lifecycle::deactivate();
+	$after_deactivate = wc_get_order( $order->get_id() );
+	$assert( ! $after_deactivate->has_status( array( PickupManager::READY, PickupManager::COLLECTED ) ), 'Deactivation moves custom states to administrable core states.' );
+	$assert( $preserved_date === $after_deactivate->get_item( $item_id )->get_meta( Plugin::DATE, true ), 'Deactivation retains historical item schedules.' );
+	$assert( ! wp_next_scheduled( 'p9od_index_orders' ), 'Deactivation clears the background index event.' );
+
 } finally {
 	foreach ( $orders as $order ) { $order->delete( true ); }
 	foreach ( $products as $product ) { $product->delete( true ); }

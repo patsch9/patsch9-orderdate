@@ -27,19 +27,22 @@ final class Lifecycle {
 				}
 			}
 		} while ( count( $orders ) === 100 && $changed );
+		if ( $orders && ! $changed ) {
+			self::fallback_statuses();
+		}
 	}
 
 	/** WooCommerce may already be inactive; retain visibility in both storage engines. */
 	private static function fallback_statuses(): void {
 		global $wpdb;
-		foreach ( array( 'wc-p9od-ready' => 'wc-on-hold', 'wc-p9od-collected' => 'wc-completed' ) as $source => $target ) {
+		foreach ( array( 'wc-p9od-ready' => 'wc-on-hold', 'wc-p9od-collected' => 'wc-on-hold' ) as $source => $target ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- WooCommerce CRUD is unavailable; map only this plugin's statuses during deactivation.
 			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET post_status=%s WHERE post_type=%s AND post_status=%s', $wpdb->posts, $target, 'shop_order', $source ) );
 		}
 		$table = $wpdb->prefix . 'wc_orders';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Detect optional HPOS storage without loading WooCommerce.
 		if ( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
-			foreach ( array( 'wc-p9od-ready' => 'wc-on-hold', 'wc-p9od-collected' => 'wc-completed' ) as $source => $target ) {
+			foreach ( array( 'wc-p9od-ready' => 'wc-on-hold', 'wc-p9od-collected' => 'wc-on-hold' ) as $source => $target ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Preserve access to orders if WooCommerce was deactivated first.
 				$wpdb->query( $wpdb->prepare( 'UPDATE %i SET status=%s WHERE type=%s AND status=%s', $table, $target, 'shop_order', $source ) );
 			}
