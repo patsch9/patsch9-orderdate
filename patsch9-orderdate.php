@@ -8,6 +8,7 @@
  * Requires PHP: 8.2
  * Requires Plugins: woocommerce
  * WC requires at least: 10.9.4
+ * WC tested up to: 11.3.1
  * Author: Patrick Schmidt
  * Author URI: https://github.com/patsch9
  * License: GPL-2.0-or-later
