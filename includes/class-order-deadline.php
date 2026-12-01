@@ -22,6 +22,9 @@ final class OrderDeadline {
 	public const META_FROM = '_p9od_order_available_from';
 
 	public static function boot(): void {
+		add_action( 'wc_ajax_p9od_availability', array( self::class, 'refresh' ) );
+		remove_action( 'woocommerce_single_product_summary', 'woocommerce_template_single_add_to_cart', 30 );
+		add_action( 'woocommerce_single_product_summary', array( self::class, 'purchase_region' ), 30 );
 		add_action( 'woocommerce_product_options_pricing', array( self::class, 'simple_field' ) );
 		add_action( 'woocommerce_admin_process_product_object', array( self::class, 'save_simple' ) );
 		add_action( 'woocommerce_variation_options_pricing', array( self::class, 'variation_field' ), 10, 3 );
@@ -296,6 +299,10 @@ final class OrderDeadline {
 				$start_attr = ' data-p9od-open-at="' . esc_attr( (string) $start ) . '"';
 			}
 		}
+		$end = self::stored_timestamp( $product, self::META );
+		if ( null !== $end && $end > time() ) {
+			$start_attr .= ' data-p9od-close-at="' . esc_attr( (string) $end ) . '"';
+		}
 		return '<p class="' . esc_attr( $class ) . '"' . $start_attr . ' role="status">' . esc_html( $text ) . '</p>';
 	}
 
@@ -303,8 +310,36 @@ final class OrderDeadline {
 	public static function simple_notice(): void {
 		global $product;
 		if ( $product instanceof WC_Product && $product->is_type( 'simple' ) ) {
-			echo self::notice_html( $product ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- notice_html escapes every dynamic value.
+			echo '<div id="p9od-order-notice">' . self::notice_html( $product ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- notice_html escapes every dynamic value.
 		}
+	}
+
+	public static function purchase_region(): void {
+		global $product;
+		if ( ! $product instanceof WC_Product ) {
+			return;
+		}
+		echo '<div id="p9od-purchase-region" data-product-id="' . esc_attr( $product->get_id() ) . '">';
+		woocommerce_template_single_add_to_cart();
+		echo '</div>';
+	}
+
+	/** Public read-only fragment; never disclose drafts or password-protected products. */
+	public static function refresh(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public read-only product view; this endpoint never mutates cart/order state.
+		$id = isset( $_GET['product_id'] ) && is_scalar( $_GET['product_id'] ) ? absint( $_GET['product_id'] ) : 0;
+		global $product, $post;
+		$p9od_product = wc_get_product( $id );
+		if ( ! $p9od_product || 'publish' !== $p9od_product->get_status() || post_password_required( $id ) || ! $p9od_product->is_type( array( 'simple', 'variable' ) ) ) {
+			wp_send_json_error( array(), 404 );
+		}
+		$product = $p9od_product; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound,WordPress.WP.GlobalVariablesOverride.Prohibited -- WooCommerce's public product template API requires its canonical product global.
+		$post = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WooCommerce product templates require the requested public product context.
+		nocache_headers();
+		ob_start();
+		self::purchase_region();
+		$html = ob_get_clean();
+		wp_send_json_success( array( 'html' => $html, 'notice' => self::notice_html( $product ), 'server_time' => time() ) );
 	}
 
 	/** WooCommerce renders availability_html after a variation is selected. */

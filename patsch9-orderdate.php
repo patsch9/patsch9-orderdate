@@ -3,11 +3,12 @@
  * Plugin Name: Patsch9 Pickup- and Orderdate Manager
  * Plugin URI: https://github.com/patsch9/patsch9-orderdate
  * Description: Abhol- und Bestelltermine für WooCommerce, mit Abholmanager, Zeitfenstern und Zahlung vor Ort.
- * Version: 2026.11.1-beta3
+ * Version: 2026.12.1
  * Requires at least: 6.9.5
  * Requires PHP: 8.2
  * Requires Plugins: woocommerce
  * WC requires at least: 10.9.4
+ * WC tested up to: 11.3.1
  * Author: Patrick Schmidt
  * Author URI: https://github.com/patsch9
  * License: GPL-2.0-or-later
@@ -19,8 +20,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'P9OD_VERSION', '2026.11.1-beta3' );
+define( 'P9OD_VERSION', '2026.12.1' );
 define( 'P9OD_FILE', __FILE__ );
+
+require_once __DIR__ . '/includes/class-lifecycle.php';
+register_deactivation_hook( __FILE__, array( \Patsch9\Orderdate\Lifecycle::class, 'deactivate' ) );
 
 add_action( 'before_woocommerce_init', static function () {
 	if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {

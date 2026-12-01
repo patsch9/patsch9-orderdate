@@ -8,6 +8,10 @@ from pathlib import Path
 
 def verify_report(report):
     report = re.sub(r"\x1b\[[0-9;]*m", "", report)
+    # strict-json emits a bare empty array after a successful scan. The shell
+    # caller independently requires the scanner's zero exit status.
+    if report.strip() == "[]":
+        return
     sections = list(re.finditer(r"(?m)^FILE: (.+)\n", report))
     decoder = json.JSONDecoder()
     findings = []
