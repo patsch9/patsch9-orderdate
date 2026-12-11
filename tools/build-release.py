@@ -21,7 +21,7 @@ stage = output / 'package' / SLUG
 if stage.exists():
     shutil.rmtree(stage)
 stage.mkdir(parents=True)
-for name in (f'{SLUG}.php', 'readme.txt', 'LICENSE', 'includes', 'assets', 'blocks', 'templates'):
+for name in (f'{SLUG}.php', 'readme.txt', 'LICENSE', 'uninstall.php', 'includes', 'assets', 'blocks', 'templates'):
     path = source / name
     if path.is_symlink() or any(item.is_symlink() for item in path.rglob('*')):
         raise SystemExit('Symlinks must not be packaged')

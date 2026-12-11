@@ -113,6 +113,22 @@ final class PickupManager {
 		if ( ! in_array( $target, array( self::READY, self::COLLECTED ), true ) ) {
 			return;
 		}
+		$source = 'pending';
+		if ( $order->get_id() ) {
+			$persisted = wc_get_order( $order->get_id() );
+			if ( ! $persisted ) {
+				throw new \WC_Data_Exception( 'p9od_order_missing', esc_html__( 'Bestellung nicht gefunden.', 'patsch9-orderdate' ) );
+			}
+			$persisted->get_data_store()->read( $persisted );
+			$source = $persisted->get_status();
+		}
+		$allowed = array(
+			self::READY => array( 'pending', 'on-hold', 'processing', self::READY ),
+			self::COLLECTED => array( self::READY, self::COLLECTED ),
+		);
+		if ( ! in_array( $source, $allowed[ $target ], true ) ) {
+			throw new \WC_Data_Exception( 'p9od_status_transition', esc_html__( 'Ungültiger Statuswechsel. Vor der Abholung muss die Bestellung bereit zur Abholung sein.', 'patsch9-orderdate' ) );
+		}
 		if ( ! self::managed( $order ) || $order->get_meta( self::PROPOSAL, true ) ) {
 			throw new \WC_Data_Exception( 'p9od_pickup_pending', esc_html__( 'Abholbestellung und bestätigte Termine erforderlich.', 'patsch9-orderdate' ) );
 		}
@@ -261,6 +277,7 @@ final class PickupManager {
 			wp_die( esc_html__( 'Keine Berechtigung.', 'patsch9-orderdate' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'p9od_manage_pickup', 'p9od_nonce' );
+		$type = 'success';
 		try {
 			$id = absint( self::input( 'order_id' ) );
 			$message = self::locked( $id, static function ( $order ) {
@@ -280,7 +297,7 @@ final class PickupManager {
 					$token = self::propose( $order, 'resend' === $action ? (int) $p['item'] : absint( self::input( 'item_id' ) ), 'resend' === $action ? $p['date'] : $appointment[0], 'resend' === $action ? $p['time'] : ( $appointment[1] ?? '' ) );
 					$emails = WC()->mailer()->get_emails();
 					$sent = $emails['p9od_rescheduled']->trigger( $order->get_id(), $token );
-					return $sent ? __( 'Terminvorschlag per E-Mail gesendet.', 'patsch9-orderdate' ) : __( 'Vorschlag gespeichert, E-Mail konnte nicht gesendet werden. Bitte erneut senden.', 'patsch9-orderdate' );
+					return array( 'type' => $sent ? 'success' : 'warning', 'text' => $sent ? __( 'Terminvorschlag per E-Mail gesendet.', 'patsch9-orderdate' ) : __( 'Vorschlag gespeichert, E-Mail konnte nicht gesendet werden. Bitte erneut senden.', 'patsch9-orderdate' ) );
 				}
 				if ( 'cancel_proposal' === $action ) {
 					$order->delete_meta_data( self::PROPOSAL );
@@ -311,8 +328,10 @@ final class PickupManager {
 			} );
 		} catch ( \Exception $error ) {
 			$message = $error->getMessage();
+			$type = 'error';
 		}
-		set_transient( 'p9od_manager_notice_' . get_current_user_id(), $message, MINUTE_IN_SECONDS );
+		$notice = is_array( $message ) ? $message : array( 'type' => $type, 'text' => $message );
+		set_transient( 'p9od_manager_notice_' . get_current_user_id(), $notice, MINUTE_IN_SECONDS );
 		wp_safe_redirect( admin_url( 'admin.php?page=p9od-pickups' ) );
 		exit;
 	}
@@ -352,7 +371,8 @@ final class PickupManager {
 		$notice = get_transient( 'p9od_manager_notice_' . get_current_user_id() );
 		if ( $notice ) {
 			delete_transient( 'p9od_manager_notice_' . get_current_user_id() );
-			echo '<div class="notice notice-info"><p>' . esc_html( $notice ) . '</p></div>';
+			$type = is_array( $notice ) && in_array( $notice['type'] ?? '', array( 'success', 'error', 'warning', 'info' ), true ) ? $notice['type'] : 'info';
+			echo '<div class="notice notice-' . esc_attr( $type ) . '"><p>' . esc_html( is_array( $notice ) ? ( $notice['text'] ?? '' ) : $notice ) . '</p></div>';
 		}
 		if ( 'done' !== get_option( 'p9od_index_progress', 1 ) ) {
 			echo '<p role="status">' . esc_html__( 'Ältere Bestellungen werden im Hintergrund eingelesen. Die Übersicht ergänzt sich automatisch.', 'patsch9-orderdate' ) . '</p>';

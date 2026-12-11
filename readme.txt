@@ -5,7 +5,7 @@ Requires at least: 6.9.5
 Tested up to: 7.1
 Requires PHP: 8.2
 Requires Plugins: woocommerce
-Stable tag: 2026.11.1-beta3
+Stable tag: 2026.12.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -73,6 +73,12 @@ In calendar days using the WordPress timezone. At or after the daily cutoff, one
 No. Date selection applies independently of shipping methods. Configure local pickup separately in WooCommerce when needed.
 
 == Changelog ==
+
+= 2026.12.1 =
+* Einheitliche Statusübergänge für Abholmanager, REST und CRUD; getrennte Erfolgs-, Fehler- und Warnmeldungen.
+* Bestellbereich wird ohne Seitenreload serverseitig erneuert; Mengen und Produktauswahl bleiben erhalten.
+* Native zugängliche Terminauswahl, duplikatfreier Blockeinschub und kontrollierte Deaktivierung mit Erhalt historischer Termine.
+* CI-Prüfungen für PHP 8.5/8.6, feste Produktionsversionen, wöchentliche Kompatibilitätstests und Prüfung versionierter Releasepakete.
 
 = 2026.11.1 =
 * Add product- and checkout-level pickup dates with weekday, specific-date, blackout, preparation-time and booking-horizon rules.

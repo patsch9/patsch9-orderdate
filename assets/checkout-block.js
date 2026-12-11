@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const { createElement: el, useEffect, useRef, useState } = window.wp.element;
+  const { createElement: el, useEffect, useState } = window.wp.element;
   const { __ } = window.wp.i18n;
   const ns = 'patsch9-orderdate';
   function PickupDate(props) {
@@ -13,7 +13,6 @@
     const selectedDate = dates.find(function (entry) { return entry.value === date; });
     const windows = selectedDate ? (selectedDate.windows || []) : [];
     const windowSignature = windows.join(',');
-    const input = useRef(null);
     const signature = dates.map(function (entry) { return entry.value; }).join(',');
     const { setExtensionData } = props.checkoutExtensionData;
     useEffect(function () {
@@ -24,22 +23,6 @@
       if (!timeRequired || !windows.includes(time)) setTime('');
     }, [date, timeRequired, windowSignature]);
     useEffect(function () { setExtensionData(ns, 'time', time); }, [time, setExtensionData]);
-    useEffect(function () {
-      if (!input.current || !dates.length || !window.p9odCalendar) return;
-      const $ = window.jQuery;
-      const allowed = new Set(dates.map(function (entry) { return entry.value; }));
-      const field = $(input.current);
-      field.datepicker(Object.assign({}, window.p9odCalendar, {
-        dateFormat: 'yy-mm-dd', minDate: dates[0].value, maxDate: dates[dates.length - 1].value,
-        prevText: window.p9odCalendar.previous, nextText: window.p9odCalendar.next,
-        showAnim: '', duration: 0,
-        beforeShow: function () { $('#ui-datepicker-div').addClass('p9od-datepicker'); },
-        onClose: function () { $('#ui-datepicker-div').removeClass('p9od-datepicker'); },
-        beforeShowDay: function (day) { return [allowed.has($.datepicker.formatDate('yy-mm-dd', day)), '']; },
-        onSelect: setDate
-      }));
-      return function () { field.datepicker('destroy'); };
-    }, [signature, required]);
     useEffect(function () {
       const store = window.wp.data.dispatch(window.wc.wcBlocksData.VALIDATION_STORE_KEY);
       if (required && !dates.some(function (entry) { return entry.value === date; })) {
@@ -54,8 +37,10 @@
     if (!dates.length) return el('p', { role: 'alert' }, __('Kein gemeinsamer Abholtermin verfügbar.', 'patsch9-orderdate'));
     return el('div', { className: 'p9od-block p9od-field' },
       el('label', { htmlFor: 'p9od-block-date' }, __('Abholdatum', 'patsch9-orderdate') + ' *'),
-      el('input', { ref: input, id: 'p9od-block-date', type: 'text', value: date, required: true, autoComplete: 'off', placeholder: __('Abholdatum wählen', 'patsch9-orderdate'),
-        onChange: function (event) { setDate(event.target.value); } }),
+      el('select', { id: 'p9od-block-date', value: date, required: true,
+        onChange: function (event) { setDate(event.target.value); } },
+        el('option', { value: '' }, __('Abholdatum wählen', 'patsch9-orderdate')),
+        dates.map(function (entry) { return el('option', { key: entry.value, value: entry.value }, entry.label); })),
       timeRequired ? el('label', { htmlFor: 'p9od-block-time' }, __('Abholzeitfenster', 'patsch9-orderdate') + ' *') : null,
       timeRequired ? el('select', { id: 'p9od-block-time', required: true, value: time, disabled: !date,
         onChange: function (event) { setTime(event.target.value); } },
