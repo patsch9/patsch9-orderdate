@@ -47,6 +47,29 @@ for hpos in "${stores[@]}"; do
   wp_site plugin check patsch9-orderdate --format=strict-json --ignore-codes=plugin_updater_detected,readme_short_description_non_official_language,readme_description_non_official_language --require="$site_dir/wp-content/plugins/plugin-check/cli.php" > "$site_dir/plugin-check.json" 2>&1 || { cat "$site_dir/plugin-check.json"; exit 1; }
   cat "$site_dir/plugin-check.json"
   python3 "$source_dir/tools/check-plugin-report.py" "$site_dir/plugin-check.json" 
+  if [[ "${P9_RUN_BROWSER_TESTS:-}" == 1 && "$hpos" == yes ]]; then
+    # Keep the actual HPOS installation available for the full storefront/admin suite.
+    wp_site plugin deactivate plugin-check
+    wp_site theme install storefront --activate
+    wp_site eval-file "$source_dir/tests/browser-fixtures.php" | tee "$site_dir/browser-fixtures.log"
+    # Run an isolated HTTP server, never bind a public interface.
+    setsid wp --path="$site_dir" server --host=127.0.0.1 --port=8891 > "$site_dir/server.log" 2>&1 &
+    server_pid=$!
+    cleanup_server() {
+      kill -- "-$server_pid" 2>/dev/null || true
+      wait "$server_pid" 2>/dev/null || true
+    }
+    trap cleanup_server EXIT
+    for attempt in {1..30}; do
+      if curl --fail --silent --max-time 2 http://localhost:8891/ >/dev/null; then break; fi
+      sleep 1
+    done
+    curl --fail --silent --max-time 5 http://localhost:8891/ >/dev/null || { cat "$site_dir/server.log"; exit 1; }
+    P9OD_TEST_URL=http://localhost:8891 P9OD_TEST_ADMIN_USER=p9test P9OD_TEST_ADMIN_PASSWORD=p9-ci-only-password \
+      node "$source_dir/tests/browser-checkout.cjs" "$site_dir/browser-fixtures.log" || { tail -100 "$site_dir/server.log"; exit 1; }
+    cleanup_server
+    trap - EXIT
+  fi
   wp_site plugin deactivate patsch9-orderdate
   rm -rf "$site_dir"
 done

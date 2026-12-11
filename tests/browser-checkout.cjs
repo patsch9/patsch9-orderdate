@@ -1,4 +1,4 @@
-// Run against a disposable wp-env instance, after browser-fixtures.php.
+// Run against a disposable WordPress instance, after browser-fixtures.php.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -107,8 +107,8 @@ const base = process.env.P9OD_TEST_URL || 'http://localhost:8888';
     // Admin fields are rendered in their appropriate WooCommerce panels.
     await page.goto(base + '/wp-admin/post.php?post=' + fixtures.deadline_future + '&action=edit');
     if (await page.locator('#user_login').count()) {
-      await page.locator('#user_login').fill('admin');
-      await page.locator('#user_pass').fill('password');
+      await page.locator('#user_login').fill(process.env.P9OD_TEST_ADMIN_USER || 'admin');
+      await page.locator('#user_pass').fill(process.env.P9OD_TEST_ADMIN_PASSWORD || 'password');
       await Promise.all([page.waitForNavigation(), page.locator('#wp-submit').click()]);
     }
     await page.locator('#general_product_data #p9od_order_available_from').waitFor();
