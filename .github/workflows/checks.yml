@@ -73,55 +73,40 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: wordpress
+          MARIADB_DATABASE: wordpress
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: mysqli, mbstring, openssl
+          tools: wp-cli:2.12.0
+          coverage: none
+      - name: Verify pinned WP-CLI (checksum-verified fallback)
+        run: bash tools/ensure-wp-cli.sh
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: ~/.npm
-          key: npm-${{ runner.os }}-wp-env-11.16.0
-      - run: npm -g --no-fund --prefer-offline install @wordpress/env@11.16.0
-      - name: Disposable WooCommerce environment
+      - name: Build and verify package, integration and browser regressions
+        env:
+          P9_RUN_INTEGRATION_TESTS: '1'
+          P9_WP_VERSION: '7.2'
+          P9_WC_VERSION: '11.3.2'
+          P9_STORAGE: both
+          P9_RUN_BROWSER_TESTS: '1'
         run: |
-          python3 tools/build-release.py "$P9_BUILD_VERSION"
-          python3 - <<'PY'
-          import json, os
-          with open('.wp-env.json', 'w') as file:
-              json.dump({'core': 'https://wordpress.org/wordpress-7.1.5.zip', 'phpVersion': '8.4', 'testsEnvironment': False, 'mappings': {'wp-content/plugins/patsch9-orderdate': os.path.join(os.getcwd(), 'dist/package/patsch9-orderdate'), 'p9od-tests': os.path.join(os.getcwd(), 'tests')}}, file)
-          PY
-          wp-env start
-          wp-env run cli wp plugin install woocommerce --version=11.3.1 --activate
-          wp-env run cli wp plugin activate patsch9-orderdate
-      - name: Strict Plugin Check of installable package
-        shell: bash
-        run: |
-          set -euo pipefail
-          wp-env run cli wp plugin install plugin-check --activate
-          wp-env run cli wp plugin check patsch9-orderdate --format=json --require=./wp-content/plugins/plugin-check/cli.php | tee /tmp/p9od-plugin-check.log
-          python3 tools/check-plugin-report.py /tmp/p9od-plugin-check.log
-          echo 'Strict Plugin Check of the installable package passed. Report is in the job log.' >> "$GITHUB_STEP_SUMMARY"
-      - name: Test classic order storage
-        run: |
-          wp-env run cli wp option update woocommerce_custom_orders_table_enabled no
-          wp-env run cli wp eval-file p9od-tests/integration.php
-          wp-env run cli wp eval-file p9od-tests/integration-pickups.php
-      - name: Test HPOS order storage
-        run: |
-          wp-env run cli wp option update woocommerce_custom_orders_table_enabled yes
-          wp-env run cli wp eval-file p9od-tests/integration.php
-          wp-env run cli wp eval-file p9od-tests/integration-pickups.php
-      - name: Browser regression for product, classic checkout and Checkout Block
-        run: |
-          wp-env run cli wp theme install storefront --activate
-          wp-env run cli wp eval-file p9od-tests/browser-fixtures.php | tee /tmp/p9od-fixtures.log
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
-          node tests/browser-checkout.cjs /tmp/p9od-fixtures.log
-      - name: Stop disposable environment
-        if: always()
-        run: wp-env stop
-
+          python3 tools/build-release.py "$P9_BUILD_VERSION"
+          bash tools/ci-integration.sh "$PWD/dist/package/patsch9-orderdate"

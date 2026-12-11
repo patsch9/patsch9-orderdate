@@ -2,7 +2,7 @@
 Contributors: patsch9
 Tags: woocommerce, pickup, order date, collection
 Requires at least: 6.9.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
 Requires Plugins: woocommerce
 Stable tag: 2026.12.1
