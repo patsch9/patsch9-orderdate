@@ -87,16 +87,22 @@ jobs:
           key: npm-${{ runner.os }}-wp-env-11.16.0
       - run: npm -g --no-fund --prefer-offline install @wordpress/env@11.16.0
       - name: Disposable WooCommerce environment
+        id: disposable
         run: |
           python3 tools/build-release.py "$P9_BUILD_VERSION"
           python3 - <<'PY'
           import json, os
           with open('.wp-env.json', 'w') as file:
-              json.dump({'core': 'https://wordpress.org/wordpress-7.1.5.zip', 'phpVersion': '8.4', 'testsEnvironment': False, 'mappings': {'wp-content/plugins/patsch9-orderdate': os.path.join(os.getcwd(), 'dist/package/patsch9-orderdate'), 'p9od-tests': os.path.join(os.getcwd(), 'tests')}}, file)
+              json.dump({'core': 'https://wordpress.org/wordpress-7.2.zip', 'phpVersion': '8.4', 'testsEnvironment': False, 'mappings': {'wp-content/plugins/patsch9-orderdate': os.path.join(os.getcwd(), 'dist/package/patsch9-orderdate'), 'p9od-tests': os.path.join(os.getcwd(), 'tests')}}, file)
           PY
           wp-env start
-          wp-env run cli wp plugin install woocommerce --version=11.3.1 --activate
+          echo "started=true" >> "$GITHUB_OUTPUT"
+          wp-env run cli wp plugin install https://downloads.wordpress.org/plugin/woocommerce.11.3.2.zip
+          wp-env run cli wp plugin activate woocommerce
+          wp-env run cli wp plugin is-active woocommerce
+          wp-env run cli wp eval 'if ( ! class_exists( "WooCommerce" ) || WC_VERSION !== "11.3.2" || get_bloginfo( "version" ) !== "7.2" || ! get_option( "woocommerce_db_version" ) ) { exit( 1 ); }'
           wp-env run cli wp plugin activate patsch9-orderdate
+          wp-env run cli wp plugin is-active patsch9-orderdate
       - name: Strict Plugin Check of installable package
         shell: bash
         run: |
@@ -122,6 +128,6 @@ jobs:
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
           node tests/browser-checkout.cjs /tmp/p9od-fixtures.log
       - name: Stop disposable environment
-        if: always()
+        if: always() && steps.disposable.outputs.started == 'true'
         run: wp-env stop
 
